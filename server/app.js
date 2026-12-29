@@ -3,24 +3,38 @@ const { graphqlHTTP } = require('express-graphql');
 const schema = require('./schema/schema');
 const mongoose = require('mongoose');
 const cors = require('cors');
+require('dotenv').config();
 
 const app = express();
 
-// alloww cross-origin requests
-app.use(cors());
+// Allow requests from the React development server.
+app.use(cors({
+    origin: process.env.CLIENT_ORIGIN || 'http://localhost:3000'
+}));
 
-const uri = "mongodb+srv://mina:3N3xwn8ADxmQbC67@cluster0.opyvs.mongodb.net/test?retryWrites=true&w=majority"
-mongoose.connect(uri, { useUnifiedTopology: true, useNewUrlParser: true, useFindAndModify: true});
+const mongoUri = process.env.MONGODB_URI;
+const port = process.env.PORT || 4000;
 
-mongoose.connection.once('open', () => {
-    console.log('connected to database');
-})
+if (!mongoUri) {
+    throw new Error('MONGODB_URI is required. Copy server/.env.example to server/.env and configure it.');
+}
 
 app.use('/graphql', graphqlHTTP({
-    schema: schema,   // or just type schema
+    schema,
     graphiql: true
 }));
 
-app.listen(4000, ()=> {
-    console.log('now listening for requests on port 4000');
+mongoose.connect(mongoUri, {
+    useUnifiedTopology: true,
+    useNewUrlParser: true,
+    useFindAndModify: false
+}).then(() => {
+    console.log('Connected to MongoDB');
+
+    app.listen(port, () => {
+        console.log(`GraphQL server listening at http://localhost:${port}/graphql`);
+    });
+}).catch((error) => {
+    console.error('Unable to connect to MongoDB:', error.message);
+    process.exit(1);
 });
